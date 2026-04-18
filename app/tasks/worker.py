@@ -1,16 +1,16 @@
 import logging
 
-from app.service.auth.email import EmailService
+from app.tasks.email import send_verification_email_task
 
 logger = logging.getLogger(__name__)
 
 
 def send_verification_email(email: str, token: str) -> None:
     try:
-        EmailService().send_verification_email(email, token)
+        send_verification_email_task.delay(email=email, token=token)
     except Exception:
         logger.warning(
-            "Failed to send verification email to %s",
+            "Failed to enqueue verification email to %s",
             email,
             exc_info=True,
         )

@@ -63,18 +63,13 @@ class AuthService:
         self._repo = repo
 
     def register(self, username: str, email: str, password: str) -> UserTable:
-        if self._repo.get_by_email(email):
-            raise EmailAlreadyRegistered("Email already registered")
-        if self._repo.get_by_username(username):
-            raise UsernameTaken("Username already taken")
-
+        self._ensure_registration_is_available(username=username, email=email)
         token = create_verification_token(email)
         user = self._repo.add(
-            UserTable(
+            self._build_user(
                 username=username,
                 email=email,
-                password_hash=_hash_password(password),
-                email_verified=False,
+                password=password,
                 verification_token=token,
             )
         )
@@ -87,13 +82,7 @@ class AuthService:
         return user
 
     def verify_email(self, token: str) -> None:
-        try:
-            email = decode_verification_token(token)
-        except jwt.ExpiredSignatureError as exc:
-            raise InvalidVerificationToken("Verification link has expired") from exc
-        except jwt.InvalidTokenError as exc:
-            raise InvalidVerificationToken("Invalid verification token") from exc
-
+        email = self._decode_email_verification_token(token)
         user = self._repo.get_by_email(email)
         if not user:
             raise InvalidVerificationToken("User not found")
@@ -122,3 +111,33 @@ class AuthService:
             raise InvalidCredentials("User does not exist")
         self._repo.delete(user)
         logger.info("User %s deleted", user_id)
+
+    def _ensure_registration_is_available(self, *, username: str, email: str) -> None:
+        if self._repo.get_by_email(email):
+            raise EmailAlreadyRegistered("Email already registered")
+        if self._repo.get_by_username(username):
+            raise UsernameTaken("Username already taken")
+
+    def _build_user(
+        self,
+        *,
+        username: str,
+        email: str,
+        password: str,
+        verification_token: str,
+    ) -> UserTable:
+        return UserTable(
+            username=username,
+            email=email,
+            password_hash=_hash_password(password),
+            email_verified=False,
+            verification_token=verification_token,
+        )
+
+    def _decode_email_verification_token(self, token: str) -> str:
+        try:
+            return decode_verification_token(token)
+        except jwt.ExpiredSignatureError as exc:
+            raise InvalidVerificationToken("Verification link has expired") from exc
+        except jwt.InvalidTokenError as exc:
+            raise InvalidVerificationToken("Invalid verification token") from exc

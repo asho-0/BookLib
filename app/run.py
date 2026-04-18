@@ -9,6 +9,7 @@ from app.core.exception_handlers import (
     unhandled_exception_handler,
     validation_exception_handler,
 )
+from app.core.logging.structured_logger import setup_daily_logging
 from app.db.session import db
 
 
@@ -31,7 +32,7 @@ def create_app() -> FastAPI:
 app = create_app()
 
 if __name__ == "__main__":
-    settings.setup_logging()
+    setup_daily_logging(level="DEBUG" if settings.FAST_API_DEBUG else "INFO")
 
     import uvicorn
 

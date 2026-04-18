@@ -1,3 +1,5 @@
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
@@ -18,7 +20,7 @@ auth_router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 def get_auth_service(
-    session: Session = Depends(db.db_dependency),
+    session: Annotated[Session, Depends(db.db_dependency)],
 ) -> AuthService:
     return AuthService(repo=UserRepository(session))
 
@@ -30,7 +32,7 @@ def get_auth_service(
 )
 async def register(
     body: UserRegisterScheme,
-    service: AuthService = Depends(get_auth_service),
+    service: Annotated[AuthService, Depends(get_auth_service)],
 ) -> MessageSchema:
     try:
         async with db.transaction():
@@ -53,7 +55,7 @@ async def register(
 @auth_router.get("/verify", response_model=MessageSchema)
 async def verify_email(
     token: str,
-    service: AuthService = Depends(get_auth_service),
+    service: Annotated[AuthService, Depends(get_auth_service)],
 ) -> MessageSchema:
     try:
         async with db.transaction():
@@ -70,7 +72,7 @@ async def verify_email(
 @auth_router.post("/login", response_model=TokenScheme)
 async def login(
     body: UserLoginScheme,
-    service: AuthService = Depends(get_auth_service),
+    service: Annotated[AuthService, Depends(get_auth_service)],
 ) -> TokenScheme:
     try:
         token = service.login(email=body.email, password=body.password)
@@ -90,8 +92,8 @@ async def login(
 
 @auth_router.delete("/delete", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_account(
-    current_user_id: int = Depends(get_current_user_id),
-    service: AuthService = Depends(get_auth_service),
+    current_user_id: Annotated[int, Depends(get_current_user_id)],
+    service: Annotated[AuthService, Depends(get_auth_service)],
 ) -> Response:
     try:
         async with db.transaction():

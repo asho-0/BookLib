@@ -23,7 +23,7 @@ class StructuredJSONLogger:
             self._current_file = log_file
             self._file_handle = open(
                 log_file, "a", encoding="utf-8", buffering=1
-            )  # Line buffered
+            )
         return self._file_handle
 
     def log(self, data: dict[str, Any]) -> None:

@@ -1,5 +1,6 @@
 .DS_Store
 .env
+.env.test
 .venv
 __pycache__/
 .pytest_cache/
@@ -13,4 +14,6 @@ build/
 htmlcov/
 .coverage
 alembic.ini.bak
-
+logs
+localhost-key.pem
+localhost.pem

@@ -1,3 +1,5 @@
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
@@ -12,15 +14,15 @@ profile_router = APIRouter(prefix="/profile", tags=["profile"])
 
 
 def get_bookshelf_service(
-    session: Session = Depends(db.db_dependency),
+    session: Annotated[Session, Depends(db.db_dependency)],
 ) -> BookshelfService:
     return BookshelfService(repo=BookshelfRepository(session))
 
 
 @profile_router.get("/books", response_model=BookshelfCollectionScheme)
 async def get_bookshelf(
-    current_user_id: int = Depends(get_current_user_id),
-    service: BookshelfService = Depends(get_bookshelf_service),
+    current_user_id: Annotated[int, Depends(get_current_user_id)],
+    service: Annotated[BookshelfService, Depends(get_bookshelf_service)],
 ) -> BookshelfCollectionScheme:
     return service.list_books(current_user_id)
 
@@ -28,8 +30,8 @@ async def get_bookshelf(
 @profile_router.get("/books/{status}", response_model=list[BookshelfEntryScheme])
 async def get_books_by_status(
     status: ReadingStatus,
-    current_user_id: int = Depends(get_current_user_id),
-    service: BookshelfService = Depends(get_bookshelf_service),
+    current_user_id: Annotated[int, Depends(get_current_user_id)],
+    service: Annotated[BookshelfService, Depends(get_bookshelf_service)],
 ) -> list[BookshelfEntryScheme]:
     return service.list_books_by_status(current_user_id, status)
 
@@ -41,8 +43,8 @@ async def get_books_by_status(
 )
 async def save_book(
     body: BookshelfUpsertScheme,
-    current_user_id: int = Depends(get_current_user_id),
-    service: BookshelfService = Depends(get_bookshelf_service),
+    current_user_id: Annotated[int, Depends(get_current_user_id)],
+    service: Annotated[BookshelfService, Depends(get_bookshelf_service)],
 ) -> BookshelfEntryScheme:
     try:
         async with db.transaction():
@@ -63,8 +65,8 @@ async def save_book(
 async def delete_book(
     source: str,
     source_book_id: str,
-    current_user_id: int = Depends(get_current_user_id),
-    service: BookshelfService = Depends(get_bookshelf_service),
+    current_user_id: Annotated[int, Depends(get_current_user_id)],
+    service: Annotated[BookshelfService, Depends(get_bookshelf_service)],
 ) -> Response:
     async with db.transaction():
         deleted = service.delete_book(current_user_id, source, source_book_id)

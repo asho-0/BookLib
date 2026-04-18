@@ -38,7 +38,7 @@ def get_session() -> Session:
 
 class DatabaseManager:
     @asynccontextmanager
-    async def db_lifespan(self, app: FastAPI):
+    async def db_lifespan(self, app: FastAPI) -> AsyncIterator[None]:
         logger.info("Initializing database engine")
         try:
             if settings.DB_AUTO_CREATE:
@@ -54,20 +54,18 @@ class DatabaseManager:
 
     async def db_dependency(self) -> AsyncIterator[Session]:
         with SessionLocal() as session:
-            token: Token = _session_ctx.set(session)
-            logger.debug("Session %s opened", id(session))
+            token = self._bind_session(session)
             try:
                 yield session
             except SQLAlchemyError as exc:
-                session.rollback()
                 logger.error("DB session error: %s", exc, exc_info=True)
+                self._rollback(session)
                 raise DBSessionError(f"Database error: {exc}") from exc
             except Exception:
-                session.rollback()
+                self._rollback(session)
                 raise
             finally:
-                _session_ctx.reset(token)
-                logger.debug("Session %s closed", id(session))
+                self._unbind_session(token, session)
 
     @asynccontextmanager
     async def transaction(self) -> AsyncIterator[Session]:
@@ -77,17 +75,29 @@ class DatabaseManager:
             session.commit()
             logger.debug("Transaction committed on session %s", id(session))
         except SQLAlchemyError as exc:
-            session.rollback()
             logger.error("Transaction failed: %s", exc, exc_info=True)
+            self._rollback(session)
             raise DBTransactionError(f"Transaction failed: {exc}") from exc
         except Exception:
-            session.rollback()
+            self._rollback(session)
             raise
 
     async def rollback_db_session(self) -> None:
         session = _session_ctx.get()
         if session is not None:
-            session.rollback()
+            self._rollback(session)
+
+    def _bind_session(self, session: Session) -> Token:
+        token = _session_ctx.set(session)
+        logger.debug("Session %s opened", id(session))
+        return token
+
+    def _unbind_session(self, token: Token, session: Session) -> None:
+        _session_ctx.reset(token)
+        logger.debug("Session %s closed", id(session))
+
+    def _rollback(self, session: Session) -> None:
+        session.rollback()
 
 
 db = DatabaseManager()
